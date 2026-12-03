@@ -2383,10 +2383,10 @@ const MORADIA_BOLETO=4700,MORADIA_FLAVIA=680;
 const ALUGUEL_REAJ=0.0524,ALUGUEL_REAJ_INI=2027*12+2; // mar/2027
 const moradiaMes=(ano,mi)=>ano*12+mi>=ALUGUEL_REAJ_INI?MORADIA_BOLETO*(1+ALUGUEL_REAJ):MORADIA_BOLETO;
 // Assinaturas fixas (não dependem da detecção automática) e anuais (cobradas 1x no mês indicado, 0=jan)
-const SUB_FIXAS=[{desc:'Natação Teo (Raia Livre)',val:269}];
+const SUB_FIXAS=[{desc:'Natação Teo (Raia Livre)',val:269},{desc:'Inglês (King of Languages)',val:327}];
 const SUB_ANUAIS=[{desc:'Amazon Prime (anual)',val:166.80,mes:2}];
 // fora da detecção automática: Raia Livre (já em SUB_FIXAS), Amazon mensal cancelada, Amazon Prime anual (em SUB_ANUAIS)
-const SUB_EXCLUIR=['raia livre','raialivre','amazon servicos','amazonprime','amazon prime'];
+const SUB_EXCLUIR=['kingoflanguage','king of language','raia livre','raialivre','amazon servicos','amazonprime','amazon prime'];
 function planFull(){
   const {dM,iM}=bMaps();const MM=_mesesAno('2026');
   const MN=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
