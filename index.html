@@ -2449,14 +2449,16 @@ function planFull(){
   });
   // meta 30% do salário INCLUI o aporte de previdência complementar (set); previdência mensal em folha fica fora dos 30%
   // o aporte de cada mês segue a renda que entrou naquele mês (sem diluir); a previdência complementar sai de dentro do aporte de set
-  const _rest30=inv30Sum-PREV_EXTRA_27;const _k30=inv30Sum>0?_rest30/inv30Sum:0;
-  // a complementar (set) sai de dentro dos 30%: cada mês investe 30% da renda do mês, reduzido na proporção do que foi p/ complementar
-  _inv30M.forEach((v,i)=>{const d=v*_k30,ex=i===PREV_EXTRA_MES?PREV_EXTRA_27:0;inv[i]+=d+ex;_cmL[i].i['30%: demais aportes']=d;if(ex)_cmL[i].i['30%: previdência complementar']=ex;});
+  const _rest30=inv30Sum-PREV_EXTRA_27;
+  // do bolso todo mês = exatamente 30% do que o Itaú pagou no mês (PLR em fev → aporte maior em fev).
+  // a complementar de set é destino desse dinheiro: jan–set separam uma parte dos 30% (proporcional à renda) e em set vai p/ a previdência.
+  const _pre=_inv30M.slice(0,PREV_EXTRA_MES+1).reduce((a,b)=>a+b,0);const _kc=_pre>0?Math.min(1,PREV_EXTRA_27/_pre):0;
+  _inv30M.forEach((v,i)=>{inv[i]+=v;const c=i<=PREV_EXTRA_MES?v*_kc:0;if(c>0.01)_cmL[i].i['30%: previdência complementar']=c;_cmL[i].i['30%: demais aportes']=v-c;});
   // despesa total planejada = tudo que não é investido; parte comprometida (fixos+assinaturas+parcelas) + livre p/ gastar (igual todo mês)
   {const _r=rec.reduce((a,b)=>a+b,0),_i=inv.reduce((a,b)=>a+b,0)-_PREV*12,_d=des.reduce((a,b)=>a+b,0);const _liv=_r-_i-_d;
    rec.forEach((r,i)=>{des[i]+=r-(inv[i]-_PREV)-des[i];});cats.d['Livre p/ gastar']=_liv;} // livre do mês = o que sobra da renda daquele mês após aportes e comprometido
   cats.i={'30%: previdência complementar':PREV_EXTRA_27,'30%: demais aportes':_rest30,'Dividendos (100%)':divSum,'Previdência em folha (obrigatória)':_PREV*12};
-  return{rec,inv,des,pat,cats,catsM};
+  return{rec,inv,des,pat,cats,catsM,bolso:_inv30M,salM:S27.M.map(x=>x.tot)};
 }
 
 function rCons(){
@@ -2667,7 +2669,7 @@ function rDash(){
   if(!_gRec||!_cats||!_catsM)rCons();
   const _planMode=ANO>=2027;
   const _realRec=_gRec,_realInv=_gInv,_realDes=_gDes,_realPat=_gPat,_realCats=_cats;let _cmV=_catsM;
-  if(_planMode){const _P=planFull();_gRec=_P.rec;_gInv=_P.inv;_gDes=_P.des;_gPat=_P.pat;_cats=_P.cats;_cmV=_P.catsM;}
+  let _PF=null;if(_planMode){const _P=_PF=planFull();_gRec=_P.rec;_gInv=_P.inv;_gDes=_P.des;_gPat=_P.pat;_cats=_P.cats;_cmV=_P.catsM;}
   const _rRecG=(_realRec||[]).reduce((a,b)=>a+b,0),_rInvG=(_realInv||[]).reduce((a,b)=>a+b,0),_rDesG=(_realDes||[]).reduce((a,b)=>a+b,0),_rPatG=(_realPat||[]).reduce((a,b)=>a+b,0);
   const _rl=v=>_planMode?`<div style="font-size:12px;color:var(--mu);margin-top:6px;border-top:1px solid var(--br);padding-top:5px">Realizado <b style="color:var(--tx)">R$ ${fc(v)}</b></div>`:'';
   const recGrand=_gRec.reduce((a,b)=>a+b,0);
@@ -2747,7 +2749,8 @@ function rDash(){
   const metaBar=Math.min(metaPct,100).toFixed(1);
   const metaStatus=metaOk?`&#10003; Meta atingida! Superou em R$ ${fc(_invProg-meta)}`:`Faltam R$ ${fc(meta-_invProg)} para atingir a meta`;
   const _bar=(pct,color)=>`<div style="background:var(--bg3);border-radius:6px;height:8px;overflow:hidden;margin:10px 0 5px"><div style="height:100%;width:${pct.toFixed(1)}%;background:${color};border-radius:6px"></div></div>`;
-  const kpi=_kpiMk(meta>0?`<div style="margin-top:10px">${_bar(Math.min(metaPct,100),metaColor)}<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:${metaColor}"><span>${metaStatus}</span><span>${metaPct.toFixed(1)}%</span></div></div>`:'');
+  const _bolsoTbl=_PF?`<div style="margin-top:10px;border-top:1px solid var(--br);padding-top:6px;display:grid;grid-template-columns:1fr auto auto;gap:3px 12px;font-size:12px"><span style="font-weight:700;color:var(--tx)">&#128176; Do bolso por m&ecirc;s</span><span style="color:var(--mu);text-align:right">Renda Ita&uacute;</span><span style="color:var(--mu);text-align:right">30%</span>`+MA.map((m,i)=>`<span style="color:var(--mu)">${m.split('/')[0]}</span><span style="text-align:right">R$&nbsp;${fc(_PF.salM[i])}</span><b style="text-align:right;color:#4f46e5">R$&nbsp;${fc(_PF.bolso[i])}</b>`).join('')+`<span style="font-weight:700;border-top:1px solid var(--br);padding-top:3px">Total</span><b style="border-top:1px solid var(--br);padding-top:3px;text-align:right">R$&nbsp;${fc(_PF.salM.reduce((a,b)=>a+b,0))}</b><b style="border-top:1px solid var(--br);padding-top:3px;text-align:right;color:#4f46e5">R$&nbsp;${fc(_PF.bolso.reduce((a,b)=>a+b,0))}</b></div>`:'';
+  const kpi=_kpiMk(_bolsoTbl+(meta>0?`<div style="margin-top:10px">${_bar(Math.min(metaPct,100),metaColor)}<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:${metaColor}"><span>${metaStatus}</span><span>${metaPct.toFixed(1)}%</span></div></div>`:''));
   const _fonteMeta=ANO>=2027?'30% de sal&aacute;rio/PLR/13&ordm;&nbsp;+&nbsp;100% dos dividendos&nbsp;+&nbsp;previd&ecirc;ncia em folha':'100% dos dividendos&nbsp;+&nbsp;50% das receitas Ita&uacute;';
   const _metaParts=_planMode?Object.entries(_cats.i||{}).filter(([,v])=>v>0.01):[['100% dos dividendos',divs],[`50% das receitas Ita&uacute; (R$&nbsp;${fc(rendItau)})`,rendItau50]];
   const _metaTbl=`<div style="display:grid;grid-template-columns:auto auto;gap:3px 18px;font-size:12px;margin-top:6px;width:max-content">${_metaParts.map(([k,v])=>`<span style="color:var(--mu)">${k}</span><b style="text-align:right">R$&nbsp;${fc(v)}</b>`).join('')}</div>`;
