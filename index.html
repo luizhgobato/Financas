@@ -2382,6 +2382,11 @@ const MORADIA_BOLETO=4700,MORADIA_FLAVIA=680;
 // Reajuste do aluguel a partir de mar/2027: IGP-M acumulado 12 meses (out/2026 = 5,24%, FGV). Trocar quando sair o índice de fev/2027.
 const ALUGUEL_REAJ=0.0524,ALUGUEL_REAJ_INI=2027*12+2; // mar/2027
 const moradiaMes=(ano,mi)=>ano*12+mi>=ALUGUEL_REAJ_INI?MORADIA_BOLETO*(1+ALUGUEL_REAJ):MORADIA_BOLETO;
+// Nurban (Caixa, SAC+TR, vence dia 04): fase de obra dez/26–abr/27 (valores do contrato); amortização a partir de mai/27,
+// 1ª parcela R$ 2.028,11 caindo ~R$ 6,07/mês (SAC: amortização ≈ R$ 572/mês × juros 12,73% a.a. ÷ 12). TR não projetada.
+const NURBAN_OBRA={'2026-11':1315.77,'2027-0':1383.91,'2027-1':1387.35,'2027-2':1387.58,'2027-3':1410.52};
+const NURBAN_AMORT1=2028.11,NURBAN_DEC=6.07,NURBAN_AMORT_INI=2027*12+4;
+const nurbanMes=(ano,mi)=>{const k=ano+'-'+mi;if(NURBAN_OBRA[k])return NURBAN_OBRA[k];const n=ano*12+mi-NURBAN_AMORT_INI;return n>=0&&n<240?NURBAN_AMORT1-n*NURBAN_DEC:0;};
 // Assinaturas fixas (não dependem da detecção automática) e anuais (cobradas 1x no mês indicado, 0=jan)
 const SUB_FIXAS=[{desc:'Natação Teo (Raia Livre)',val:269},{desc:'Inglês (King of Languages)',val:327}];
 const SUB_ANUAIS=[{desc:'Amazon Prime (anual)',val:166.80,mes:2}];
@@ -2440,9 +2445,10 @@ function planFull(){
     if(dm>0.01)_cm.i['Dividendos (100%)']=dm;_cm.i['Previdência em folha (obrigatória)']=_PREV;
     const parc=parcByM[m27]||0;
     const fxMoradia=moradiaMes(2027,mi)-MORADIA_FLAVIA;const subAn=SUB_ANUAIS.filter(a=>a.mes===mi).reduce((t,a)=>t+a.val,0);
-    const ds=fxMoradia+fxMae+subsTot+subAn+parc;
+    const fxNurban=nurbanMes(2027,mi);const ds=fxMoradia+fxMae+fxNurban+subsTot+subAn+parc;
     cats.d['Moradia']=(cats.d['Moradia']||0)+fxMoradia;
     cats.d['Mãe']=(cats.d['Mãe']||0)+fxMae;
+    cats.d['Nurban']=(cats.d['Nurban']||0)+fxNurban;
     cats.d['Assinaturas']=(cats.d['Assinaturas']||0)+subsTot+subAn;
     if(parc)cats.d['Parcelas cartão']=(cats.d['Parcelas cartão']||0)+parc;
     rec.push(rs);inv.push(dm+_PREV);_inv30M.push(inv30);des.push(ds);pat.push(0);
@@ -2686,7 +2692,7 @@ function rDash(){
   const _prevTot=_planMode?((_cats.i&&_cats.i['30%: previdência em folha'])||0):0;
   const _invSemPrev=invGrand-_prevTot;
   const _saldoSobra=(recGrand-_invSemPrev)-desGrand;
-  const _COMPR=['Moradia','Mãe','Assinaturas','Parcelas cartão'];
+  const _COMPR=['Moradia','Nurban','Mãe','Assinaturas','Parcelas cartão'];
   const _cmpNote={'Moradia':` <span style="font-size:10px">(R$&nbsp;${fc(MORADIA_BOLETO)} jan&ndash;fev, R$&nbsp;${fc(MORADIA_BOLETO*(1+ALUGUEL_REAJ))} a partir de mar com IGP-M +${(ALUGUEL_REAJ*100).toFixed(2).replace('.',',')}%; &minus; ${fc(MORADIA_FLAVIA)} Fl&aacute;via/m&ecirc;s)</span>`,'Mãe':' <span style="font-size:10px">(R$&nbsp;500/m&ecirc;s)</span>','Assinaturas':' <span style="font-size:10px">(recorrentes + Amazon Prime anual)</span>','Parcelas cartão':' <span style="font-size:10px">(j&aacute; lan&ccedil;adas)</span>'};
   const _line=(k,v,cl,pct)=>`<span style="color:var(--mu)">${k}</span><b style="color:${cl||'var(--tx)'};text-align:right">R$&nbsp;${fc(v)}</b><b style="color:${cl||'#dc2626'};text-align:right">${pct}</b>`;
   const _pc=v=>desGrand>0?(v/desGrand*100).toFixed(1)+'%':'—';
@@ -2867,12 +2873,12 @@ function rDash(){
     const extrasHist=Object.entries(_extrasProj).filter(([m])=>_mesNum(m)===_mesNum(mes));
     const extrasTot=extrasHist.reduce((s,[,mc])=>s+Object.values(mc).reduce((a,b)=>a+b,0),0);
     const totalRec=_S27?_S27.M[_mesNum(mes)].tot:_recAvg+extrasTot;
-    const _mi=_mesNum(mes),_ay=Math.floor(_ordM(mes)/12);const _morM=moradiaMes(_ay,_mi);const _anM=SUB_ANUAIS.filter(a=>a.mes===_mi);const _anTot=_anM.reduce((t,a)=>t+a.val,0);
-    const totDes=_fxTotal-Math.max(0,(_fxAvg['Moradia']||0)-_flaMor)+Math.max(0,_morM-_flaMor)+_anTot+parcTot;const saldo=totalRec-totDes;const sc=saldo>=0?'var(--gr)':'var(--rd)';
+    const _mi=_mesNum(mes),_ay=Math.floor(_ordM(mes)/12);const _morM=moradiaMes(_ay,_mi);const _anM=SUB_ANUAIS.filter(a=>a.mes===_mi);const _anTot=_anM.reduce((t,a)=>t+a.val,0);const _nurM=nurbanMes(_ay,_mi);
+    const totDes=_fxTotal-Math.max(0,(_fxAvg['Moradia']||0)-_flaMor)+Math.max(0,_morM-_flaMor)+_nurM+_anTot+parcTot;const saldo=totalRec-totDes;const sc=saldo>=0?'var(--gr)':'var(--rd)';
     const _row=(lbl,val,mu)=>`<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px" title="${lbl}"><span style="color:var(--mu);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${mu?lbl:lbl}</span><span>R$ ${fc(val)}</span></div>`;
     const _rowCred=(lbl,bruto,cred)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-top:4px"><span style="color:var(--mu);max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${lbl}">${lbl}</span><span style="display:flex;gap:6px;align-items:baseline;white-space:nowrap"><span style="color:var(--mu);font-size:10px">R$ ${fc(bruto)}</span><span style="color:var(--rd);font-size:10px">&minus;${fc(cred)}</span><span style="color:var(--mu);font-size:10px">&#8594;</span><span style="color:var(--tx);font-weight:700">R$ ${fc(Math.max(0,bruto-cred))}</span></span></div>`;
-    const fxRows=(_morM>0.01?_rowCred(_morM>MORADIA_BOLETO+0.01?'Moradia (+IGP-M)':'Moradia',_morM,_flaMor):'')+_row('M&#227;e',_fxMae,true);
-    const _fxDispTot=Math.max(0,_morM-_flaMor)+_fxMae;const fxTotRow=`<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-top:5px;padding-top:4px;border-top:1px solid var(--br)"><span style="color:var(--tx)">Total (voc&ecirc; paga)</span><span style="color:var(--ac);font-weight:800">${fc(_fxDispTot)}</span></div>`;
+    const fxRows=(_morM>0.01?_rowCred(_morM>MORADIA_BOLETO+0.01?'Moradia (+IGP-M)':'Moradia',_morM,_flaMor):'')+(_nurM>0.01?_row('Nurban',_nurM,true):'')+_row('M&#227;e',_fxMae,true);
+    const _fxDispTot=Math.max(0,_morM-_flaMor)+_nurM+_fxMae;const fxTotRow=`<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-top:5px;padding-top:4px;border-top:1px solid var(--br)"><span style="color:var(--tx)">Total (voc&ecirc; paga)</span><span style="color:var(--ac);font-weight:800">${fc(_fxDispTot)}</span></div>`;
     const subRows=[..._subs,..._anM].map(({desc,val})=>_row(desc,val,true)).join('');
     const subTotRow=_subs.length>1?`<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-top:5px;padding-top:4px;border-top:1px solid var(--br)"><span style="color:var(--tx)">Total</span><span style="color:var(--tx)">${fc(_subsTot+_anTot)}</span></div>`:'';
     const pRows=parc.map(p=>/arajet/i.test(p.desc)?_rowCred(p.desc,p.val,_flaArajet):_row(p.desc,p.val,true)).join('');
