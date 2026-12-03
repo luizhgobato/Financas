@@ -2452,8 +2452,9 @@ function planFull(){
   const _rest30=inv30Sum-PREV_EXTRA_27;
   // do bolso todo mês = exatamente 30% do que o Itaú pagou no mês (PLR em fev → aporte maior em fev).
   // a complementar de set é destino desse dinheiro: jan–set separam uma parte dos 30% (proporcional à renda) e em set vai p/ a previdência.
-  const _pre=_inv30M.slice(0,PREV_EXTRA_MES+1).reduce((a,b)=>a+b,0);const _kc=_pre>0?Math.min(1,PREV_EXTRA_27/_pre):0;
-  _inv30M.forEach((v,i)=>{inv[i]+=v;const c=i<=PREV_EXTRA_MES?v*_kc:0;if(c>0.01)_cmL[i].i['30%: previdência complementar']=c;_cmL[i].i['30%: demais aportes']=v-c;});
+  // a complementar sai dos 30% do PLR e do 13º recebidos até setembro (fev, mai, set), proporcional ao valor de cada um
+  const _fonte=S27.M.map((x,i)=>i<=PREV_EXTRA_MES?(x.plr+x.d13)*0.3:0);const _fT=_fonte.reduce((a,b)=>a+b,0);const _kc=_fT>0?Math.min(1,PREV_EXTRA_27/_fT):0;
+  _inv30M.forEach((v,i)=>{inv[i]+=v;const c=_fonte[i]*_kc;if(c>0.01)_cmL[i].i['30%: previdência complementar']=c;_cmL[i].i['30%: demais aportes']=v-c;});
   // despesa total planejada = tudo que não é investido; parte comprometida (fixos+assinaturas+parcelas) + livre p/ gastar (igual todo mês)
   {const _r=rec.reduce((a,b)=>a+b,0),_i=inv.reduce((a,b)=>a+b,0)-_PREV*12,_d=des.reduce((a,b)=>a+b,0);const _liv=_r-_i-_d;
    rec.forEach((r,i)=>{des[i]+=r-(inv[i]-_PREV)-des[i];});cats.d['Livre p/ gastar']=_liv;} // livre do mês = o que sobra da renda daquele mês após aportes e comprometido
