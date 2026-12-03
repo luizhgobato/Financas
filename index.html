@@ -2422,7 +2422,7 @@ function planFull(){
   const _mesesCompletos=MM.filter(m=>_om(m)<_ordHj);
   const divAvgCompleto=_mesesCompletos.length?_mesesCompletos.reduce((s,m)=>s+_dmRealByM[m],0)/_mesesCompletos.length:0;
   const rec=[],inv=[],des=[],pat=[];const cats={r:{},i:{},d:{},p:{}};const catsM={};
-  let inv30Sum=0,divSum=0,plrInv=0;
+  let inv30Sum=0,divSum=0;const _cmL=[];
   const S27=_sal27();const _inv30M=[];
   MM.forEach((m,mi)=>{
     const m27=m.replace('/2026','/2027');const _cm=catsM[m27]={r:{},i:{}};
@@ -2436,8 +2436,8 @@ function planFull(){
     cats.r['Dividendos']=(cats.r['Dividendos']||0)+dm;_cm.r['Dividendos']=dm;rs+=dm;
     const _x0=S27.M[mi];sal=_x0.tot;
     Object.entries({'Salário':_x0.reg+_x0.out+_x0.rest,'PLR/Bônus':_x0.plr,'Décimo Terceiro':_x0.d13,'Férias':_x0.fer}).forEach(([k,v])=>{if(Math.abs(v)>0.01){cats.r[k]=(cats.r[k]||0)+v;_cm.r[k]=v;}});rs+=sal;
-    const _x=S27.M[mi];const inv30=(_x.reg+_x.d13+_x.fer+_x.out+_x.rest)*0.3+_x.plr;plrInv+=_x.plr;inv30Sum+=inv30;divSum+=dm;
-    {const _ex=mi===PREV_EXTRA_MES?PREV_EXTRA_27:0;if(_ex)_cm.i['Previdência complementar (extra)']=_ex;_cm.i['30% do salário/13º/férias']=inv30-_x.plr-_ex;if(_x.plr>0.01)_cm.i['PLR (100%)']=_x.plr;if(dm>0.01)_cm.i['Dividendos reinvestidos']=dm;_cm.i['Previdência (folha)']=_PREV;} // aporte do bolso: 30% da folha/13º/férias + 100% do PLR
+    const inv30=sal*0.3;inv30Sum+=inv30;divSum+=dm;_cmL.push(_cm); // 30% de tudo que o Itaú paga no mês (salário, PLR, 13º, férias)
+    if(dm>0.01)_cm.i['Dividendos (100%)']=dm;_cm.i['Previdência em folha (obrigatória)']=_PREV;
     const parc=parcByM[m27]||0;
     const fxMoradia=moradiaMes(2027,mi)-MORADIA_FLAVIA;const subAn=SUB_ANUAIS.filter(a=>a.mes===mi).reduce((t,a)=>t+a.val,0);
     const ds=fxMoradia+fxMae+subsTot+subAn+parc;
@@ -2449,12 +2449,13 @@ function planFull(){
   });
   // meta 30% do salário INCLUI o aporte de previdência complementar (set); previdência mensal em folha fica fora dos 30%
   // o aporte de cada mês segue a renda que entrou naquele mês (sem diluir); a previdência complementar sai de dentro do aporte de set
-  const _rest30=inv30Sum-plrInv-PREV_EXTRA_27;
-  _inv30M.forEach((v,i)=>{inv[i]+=v;});
+  const _rest30=inv30Sum-PREV_EXTRA_27;const _k30=inv30Sum>0?_rest30/inv30Sum:0;
+  // a complementar (set) sai de dentro dos 30%: cada mês investe 30% da renda do mês, reduzido na proporção do que foi p/ complementar
+  _inv30M.forEach((v,i)=>{const d=v*_k30,ex=i===PREV_EXTRA_MES?PREV_EXTRA_27:0;inv[i]+=d+ex;_cmL[i].i['30%: demais aportes']=d;if(ex)_cmL[i].i['30%: previdência complementar']=ex;});
   // despesa total planejada = tudo que não é investido; parte comprometida (fixos+assinaturas+parcelas) + livre p/ gastar (igual todo mês)
   {const _r=rec.reduce((a,b)=>a+b,0),_i=inv.reduce((a,b)=>a+b,0)-_PREV*12,_d=des.reduce((a,b)=>a+b,0);const _liv=_r-_i-_d;
    rec.forEach((r,i)=>{des[i]+=r-(inv[i]-_PREV)-des[i];});cats.d['Livre p/ gastar']=_liv;} // livre do mês = o que sobra da renda daquele mês após aportes e comprometido
-  cats.i={'Previdência complementar (extra)':PREV_EXTRA_27,'30% do salário/13º/férias':_rest30,'PLR (100%)':plrInv,'Dividendos reinvestidos':divSum,'Previdência (folha)':_PREV*12};
+  cats.i={'30%: previdência complementar':PREV_EXTRA_27,'30%: demais aportes':_rest30,'Dividendos (100%)':divSum,'Previdência em folha (obrigatória)':_PREV*12};
   return{rec,inv,des,pat,cats,catsM};
 }
 
@@ -2673,7 +2674,7 @@ function rDash(){
   const invGrand=_gInv.reduce((a,b)=>a+b,0);
   const desGrand=_gDes.reduce((a,b)=>a+b,0);
   const patGrand=(_gPat||[]).reduce((a,b)=>a+b,0);
-  const _prevTot=_planMode?((_cats.i&&_cats.i['Previdência'])||0):0;
+  const _prevTot=_planMode?((_cats.i&&_cats.i['Previdência em folha (obrigatória)'])||0):0;
   const _invSemPrev=invGrand-_prevTot;
   const _saldoSobra=(recGrand-_invSemPrev)-desGrand;
   const _COMPR=['Moradia','Mãe','Assinaturas','Parcelas cartão'];
@@ -2747,7 +2748,7 @@ function rDash(){
   const metaStatus=metaOk?`&#10003; Meta atingida! Superou em R$ ${fc(_invProg-meta)}`:`Faltam R$ ${fc(meta-_invProg)} para atingir a meta`;
   const _bar=(pct,color)=>`<div style="background:var(--bg3);border-radius:6px;height:8px;overflow:hidden;margin:10px 0 5px"><div style="height:100%;width:${pct.toFixed(1)}%;background:${color};border-radius:6px"></div></div>`;
   const kpi=_kpiMk(meta>0?`<div style="margin-top:10px">${_bar(Math.min(metaPct,100),metaColor)}<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:${metaColor}"><span>${metaStatus}</span><span>${metaPct.toFixed(1)}%</span></div></div>`:'');
-  const _fonteMeta=ANO>=2027?'30% do sal&aacute;rio&nbsp;+&nbsp;100% do PLR&nbsp;+&nbsp;dividendos&nbsp;+&nbsp;previd&ecirc;ncia':'100% dos dividendos&nbsp;+&nbsp;50% das receitas Ita&uacute;';
+  const _fonteMeta=ANO>=2027?'30% de sal&aacute;rio/PLR/13&ordm;&nbsp;+&nbsp;100% dos dividendos&nbsp;+&nbsp;previd&ecirc;ncia em folha':'100% dos dividendos&nbsp;+&nbsp;50% das receitas Ita&uacute;';
   const _metaParts=_planMode?Object.entries(_cats.i||{}).filter(([,v])=>v>0.01):[['100% dos dividendos',divs],[`50% das receitas Ita&uacute; (R$&nbsp;${fc(rendItau)})`,rendItau50]];
   const _metaTbl=`<div style="display:grid;grid-template-columns:auto auto;gap:3px 18px;font-size:12px;margin-top:6px;width:max-content">${_metaParts.map(([k,v])=>`<span style="color:var(--mu)">${k}</span><b style="text-align:right">R$&nbsp;${fc(v)}</b>`).join('')}</div>`;
   const metaCard=meta>0?`<div class="ck" style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:10px"><div><div class="kpi-lbl">Planejado vs Realizado</div>${_metaTbl}</div><div style="font-size:26px;font-weight:800;color:${metaColor}">${metaPct.toFixed(1)}%</div></div><div style="display:flex;gap:28px;flex-wrap:wrap;margin-bottom:12px"><div><div style="font-size:11px;color:var(--mu)">Planejado</div><div style="font-size:22px;font-weight:800;color:var(--ac)">R$ ${fc(meta)}</div></div><div><div style="font-size:11px;color:var(--mu)">Realizado</div><div style="font-size:22px;font-weight:800;color:var(--gr)">R$ ${fc(_invProg)}</div></div></div>${_bar(Math.min(metaPct,100),metaColor)}<div style="font-size:12px;color:${metaColor};font-weight:600">${metaStatus}</div></div>`:'';
